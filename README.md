@@ -166,13 +166,11 @@ are ours.
 - The release APK uses the standard Android **debug** key signature (v2+v3). A production
   Play Store release would be signed with a private upload key — we never invent signing
   credentials, so none is bundled here.
-- The corrected v1.0 APK has been verified structurally (format, alignment, CRCs,
-  manifest, signature schemes) with `qa/verify_apk.py` and `aapt2`/`androguard`, but has
-  **not yet been installed on a physical device** from this environment (no adb/emulator
-  is available). On-device installation on the report's Galaxy A55 5G (Android 15) is the
-  final acceptance step. If "App not installed" persists after this build, the next
-  diagnostic is the device's own package-manager error (`adb install` output or the
-  device's install logs), not the signature.
+- The corrected v1.0 APK was verified structurally (format, alignment, CRCs, manifest,
+  signature schemes) with `qa/verify_apk.py` and `aapt2`/`androguard`, and then confirmed
+  by the user to **install and launch on a physical Galaxy A55 5G (Android 15)** — the
+  device that previously rejected the build with "App not installed". The build sandbox
+  itself has no adb/emulator, so on-device acceptance is recorded as user-confirmed.
 - `minSdk 26` (Android 8.0+). No tablet-specific layouts yet; portrait phone layout
   scales cleanly.
 - No online multiplayer (by design — the game is 100% offline).

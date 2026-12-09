@@ -167,10 +167,11 @@ alignment of every STORED entry**. Concretely, on the shipped APK:
 **Result.** Rebuilt `releases/ChessCraft-v1.0-debug.apk`:
 1,887,860 bytes, SHA-256 `b760bc20225fc755b0e2ea5d5b52f63b9d18523af626e7adfa0558672db65e80`,
 v2+v3 signing only, 95 entries, `qa/verify_apk.py` OK, `aapt2 dump badging` consistent.
-**On-device installation on the Galaxy A55 has NOT yet been performed** — no adb/emulator
-exists in the build sandbox, so static verification is the limit of what could be proven
-here. The first in-device install attempt remains with the user; if "App not installed"
-persists, the next datum is the device PackageManager error (`adb install -r` output).
+**On-device acceptance (final).** On 2026-12-09, after the fix was built and delivered, the
+user installed `releases/ChessCraft-v1.0-debug.apk` on the Samsung Galaxy A55 5G (Android 15)
+and confirmed the app installs and launches successfully (menu reachable, BOT/friend games
+startable). This closes the install-failure report. Note: the build sandbox itself has no
+adb/emulator, so this confirmation came from the user's physical device.
 
 **Verification after the fix.** Full JVM suite re-run and green (821 passed / 0 failed);
 asset cross-reference re-run and green (106 references, 79 atlas regions, 32 audio files).
