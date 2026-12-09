@@ -126,8 +126,8 @@ object MoveAnimator {
     ) {
         val captured = info.captured ?: return
         tl.setVisible("captured", start, false)
-        tl.addEntity("captured_left", PieceSprites.pieceHalf(captured, "_left"), at.first, at.second)
-        tl.addEntity("captured_right", PieceSprites.pieceHalf(captured, "_right"), at.first, at.second)
+        tl.addEntity("captured_left", PieceSprites.pieceHalf(captured, "left"), at.first, at.second)
+        tl.addEntity("captured_right", PieceSprites.pieceHalf(captured, "right"), at.first, at.second)
         tl.tween("captured_left", TweenProp.X, at.first, at.first - perpX * 0.66f, start, 0.62f, Easing.OUT_CUBIC)
         tl.tween("captured_left", TweenProp.Y, at.second, at.second - perpY * 0.66f, start, 0.62f, Easing.OUT_CUBIC)
         tl.tween("captured_right", TweenProp.X, at.first, at.first + perpX * 0.66f, start, 0.62f, Easing.OUT_CUBIC)

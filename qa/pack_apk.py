@@ -47,7 +47,7 @@ def read_local_entries(path):
                 "csize": csize,
                 "usize": usize,
                 "raw": raw,
-                "unix_mode": 0,
+                "unix_mode": 0o100644,
             })
             pos = data_off + csize
         elif sig == b"PK\x01\x02" or sig == b"PK\x05\x06" or sig == b"PK\x06\x06":
@@ -87,7 +87,7 @@ def main():
         "usize": len(dex_bytes),
         "raw": None,
         "payload": dex_bytes,
-        "unix_mode": 0,
+        "unix_mode": 0o100644,
     })
 
     dos_time = (1980 - 1980) << 9 | (1 << 5) | 1
@@ -172,7 +172,7 @@ def main():
             0,  # comment len
             0,  # disk number
             0,  # internal attrs
-            0,  # external attrs
+            entry["unix_mode"] << 16,  # external attrs: unix regular file, 0644
             local_offset,
         )
         out += header + name_bytes

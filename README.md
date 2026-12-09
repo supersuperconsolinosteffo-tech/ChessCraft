@@ -128,7 +128,7 @@ Standard Gradle configuration is included (`settings.gradle.kts`, `app/build.gra
 bash tools/run_tests.sh
 ```
 
-**821 assertions pass across rules, AI, animation, mode, soak and persistence tests**, including:
+**1,534 assertions pass across rules, AI, animation, mode, soak, persistence and pawn-capture regression tests**, including:
 
 - en passant discovered-check FEN positions, pinned pieces, castling rights in every corner,
 - AI legality at every difficulty, mate-in-one solving as White and as Black,
@@ -150,6 +150,8 @@ core/src/test                              821-test JVM suite (tools/run_tests.s
 tools/                                     Asset/audio generators, test runner, APK builder
 docs/qa/                                   QA renderings (board preview, icon sheets)
 qa/check_assets.py                         Cross-references Kotlin asset names vs APK contents
+qa/pack_apk.py                             Alignment-aware APK packaging (Android 11+ rules)
+qa/verify_apk.py                           Strict structural APK verification (CRCs, layout)
 releases/ChessCraft-v1.0-debug.apk         Installable debug build
 ```
 
@@ -169,8 +171,15 @@ are ours.
 - The corrected v1.0 APK was verified structurally (format, alignment, CRCs, manifest,
   signature schemes) with `qa/verify_apk.py` and `aapt2`/`androguard`, and then confirmed
   by the user to **install and launch on a physical Galaxy A55 5G (Android 15)** — the
-  device that previously rejected the build with "App not installed". The build sandbox
-  itself has no adb/emulator, so on-device acceptance is recorded as user-confirmed.
+  device that previously rejected the build with "App not installed".
+- A critical gameplay crash was found after that first on-device run and fixed on
+  2026-12-09: every pawn capture built half-piece atlas names with a double underscore
+  (`piece_black_pawn__left`), `Atlas.region()` threw on the GL render thread, and the app
+  died on the first frame of the capture animation. The fix is covered by a regression
+  suite (`PawnCaptureTest`) that failed on the broken build and now passes, and by an
+  atlas-existence sweep of every capture animation. The APK carrying the fix has been
+  verified structurally and rebuilt reproducibly, but **not yet re-verified on the
+  physical device** from this environment (no adb/emulator).
 - `minSdk 26` (Android 8.0+). No tablet-specific layouts yet; portrait phone layout
   scales cleanly.
 - No online multiplayer (by design — the game is 100% offline).

@@ -10,8 +10,15 @@ object PieceSprites {
     fun piece(piece: Piece): String =
         "piece_${piece.color.name.lowercase()}_${piece.type.name.lowercase()}"
 
+    /**
+     * Atlas region name for one half of a split piece sprite ("_left" / "_right").
+     * Accepts "left", "right" or the legacy "_left"/"_right" forms and normalizes to a
+     * single underscore — a double separator produces a name that is missing from the
+     * atlas and took the GL thread down on the first frame (the critical pawn-capture
+     * crash). Keep this exact and covered by qa/check_assets.py + PawnCaptureTest.
+     */
     fun pieceHalf(piece: Piece, half: String): String =
-        "${piece(piece)}_$half" // "_left" / "_right"
+        "${piece(piece)}_${half.trimStart('_')}" // piece_<color>_<type>_left / _right
 
     fun pieceByType(type: PieceType, color: Color): String =
         "piece_${color.name.lowercase()}_${type.name.lowercase()}"

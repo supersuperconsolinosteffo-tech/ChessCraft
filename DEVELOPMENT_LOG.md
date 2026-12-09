@@ -175,3 +175,68 @@ adb/emulator, so this confirmation came from the user's physical device.
 
 **Verification after the fix.** Full JVM suite re-run and green (821 passed / 0 failed);
 asset cross-reference re-run and green (106 references, 79 atlas regions, 32 audio files).
+
+## 7. Postmortem — Pawn capture crashes the app on Galaxy A55 5G (Android 15), 2026-12-09
+**Symptom.** After the APK-install fix landed, the user reported that the game runs
+(menus, boards, BOT/friend games) but **whenever a pawn captures any piece, the app
+crashes immediately upon the capturing tap** — before any movement, Netherite Sword
+slash, sprite-splitting, particles, or other capture animation becomes visible. Reported
+for both colors and against every capturable piece type.
+
+**What was ruled out (with evidence).**
+- Chess engine: all legal-move generation, capture legality and `applyMove` paths are
+  exercised by the 821-test suite (perft, rules, AI, soak) — green before and after.
+- Click-match logic: `selectedMoves.firstOrNull { it.to.index == tapped }` is pure list
+  selection; verified by the new regression suite's tap-replay harness.
+- `game.applyMove` non-IAE exceptions: none observed across the capture battery; the
+  commitMove IAE guard cannot mask a crash (the process died, it did not swallow).
+- Dex integrity: `androguard` disassembled `MoveAnimator.splitIntoHalves` and
+  `PieceSprites` in the shipped `classes.dex` — faithful to source.
+- Audio/haptics/particles/settings: all guarded or no-op on failure; not reachable before
+  the first visible frame.
+- Atlas contents: every named region referenced by pawn-capture timelines exists in
+  `chesscraft_atlas.png`/`.json` (verified programmatically).
+- **APK packaging anomaly (fixed anyway):** all 95 entries in the previously shipped APK
+  carried unix external mode **0** (`aapt2` emits 0644). `qa/pack_apk.py` now writes
+  `0o100644` external attrs and `qa/verify_apk.py` rejects entries without regular-file
+  unix modes. This was a real packaging defect, unrelated to the crash.
+
+**Root cause (proven).** `PieceSprites.pieceHalf(piece, half)` built the half-piece atlas
+region name as `"${piece(piece)}_$half"` while callers passed `half` = `"_left"` /
+`"_right"`, producing **`piece_black_pawn__left` / `piece_black_pawn__right`** (double
+underscore). The atlas only contains single-underscore names
+(`piece_black_pawn_left`). `Fx/DrawSprite` → `Atlas.region("piece_black_pawn__left")`
+therefore threw `IllegalArgumentException` on the **GL render thread on the first frame
+after the capture tap** — after the state commit and scene publish but before any pixel
+of the animation was drawn — taking the process down. This is why *every* pawn capture
+crashed, for both colors, against every captured piece type, and why non-pawn captures
+(which never call `splitIntoHalves`) were unaffected.
+
+This is also why `apksigner verify` and even `aapt2`-install checks pass: the APK was
+well-formed; the renderer asked for a sprite that does not exist.
+
+**Regression test that proves it.** New `PawnCaptureTest` (core/src/test) replays the
+exact click pipeline (`legalMovesFrom` → tap-match by destination index → `applyMove` →
+`hiddenStateSquares` → `MoveAnimator.build` → per-tick playback + skip()) across 21
+scenario FENs (both colors × pawn/knight/bishop/rook/queen captures × edges/ranks/en
+passant/promotion captures) plus consecutive captures in one game and a full-capture-family
+"every emitted sprite name exists in the shipped atlas" sweep. Running it against the
+pre-fix source failed with exactly the missing halves
+(`piece_black_pawn__left` …); after the fix it passes (1,534 total assertions green).
+
+**Fix.**
+- `PieceSprites.pieceHalf` normalizes to a single underscore (accepts "left"/"right" and
+  legacy "_left"/"_right"); call sites pass bare "left"/"right".
+- No behavior change to the intended Netherite Sword → slash → split-into-halves →
+  slide-and-fade animation; it is fully intact and now reachable.
+- `qa/verify_apk.py` gained a central-directory external-attributes walk (unix regular
+  file type + non-zero mode); the build fails if packing ever emits unreadable entries.
+
+**Result.** Rebuilt `releases/ChessCraft-v1.0-debug.apk`: 1,887,860 bytes, SHA-256
+`48ae7b76c68d5601dd3a26958104232c570ceb8b1de75d2124e74158f403257f`, two consecutive clean
+builds byte-identical, v2+v3 debug signature (same key — installs as an update over the
+previous build without uninstall/data loss), `qa/verify_apk.py` OK on unsigned and signed,
+`apksigner verify` OK, all 1,534 JVM tests green, `qa/check_assets.py` green.
+**On-device re-verification not yet performed** — no adb/emulator in this environment;
+the first pawn-capture attempt on the Galaxy A55 is the acceptance test. If the crash
+persists, the next datum is the device's stack trace (`adb logcat`).

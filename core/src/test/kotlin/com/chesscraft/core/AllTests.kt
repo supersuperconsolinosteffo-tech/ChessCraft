@@ -7,5 +7,6 @@ fun main() {
     AnimationTest.run()
     ResignationTest.run()
     SoakTest.run()
+    PawnCaptureTest.run()
     System.exit(Test.summary())
 }

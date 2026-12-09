@@ -20,7 +20,7 @@ import sys
 import zlib
 
 
-def parse(path):
+def parse(path, problems):
     data = open(path, "rb").read()
     entries = []
     pos = 0
@@ -45,13 +45,38 @@ def parse(path):
             # v2/v3 APK Signature Scheme block sits between the last local entry and
             # the central directory; stop walking local headers there.
             break
+    # central directory: external attrs must mark regular unix files (aapt2 convention).
+    # Walked deterministically from the EOCD's cd_offset — never from magic scanning.
+    eocd = data.rfind(b"PK\x05\x06")
+    if eocd != -1 and eocd + 22 <= len(data):
+        (sig, disk, cd_disk, entries_disk, entries_total, cd_size, cd_offset, comment_len) = \
+            struct.unpack_from("<IHHHHIIH", data, eocd)
+        pos = cd_offset
+        for _ in range(entries_total):
+            if data[pos:pos + 4] != b"PK\x01\x02":
+                problems.append(f"central directory entry at {pos} has bad signature")
+                break
+            (sig, ver_made, ver_need, flag, method, mtime, mdate, crc, csize, usize,
+             nlen, elen, clen, disk_n, iattr, eattr, loff) = struct.unpack_from("<IHHHHHHIIIHHHHHII", data, pos)
+            name = data[pos + 46:pos + 46 + nlen].decode("utf-8")
+            unix_mode = (eattr >> 16) & 0xFFFF
+            if unix_mode:
+                if (unix_mode & 0o170000) != 0o100000:
+                    problems.append(f"{name}: external attrs unix type bits are not a regular file ({oct(unix_mode)})")
+                elif (unix_mode & 0o777) == 0:
+                    problems.append(f"{name}: external attrs have mode 000")
+            else:
+                problems.append(f"{name}: external attrs carry no unix mode (not created by unix tooling)")
+            pos += 46 + nlen + elen + clen
+    else:
+        problems.append("EOCD record not found")
     return data, entries
 
 
 def main():
     path = sys.argv[1]
     problems = []
-    data, entries = parse(path)
+    data, entries = parse(path, problems)
     names = [e["name"] for e in entries]
 
     # 1 + 2: CRC and flags
