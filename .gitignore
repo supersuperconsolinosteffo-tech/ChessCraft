@@ -7,3 +7,6 @@ app/build/
 core/build/
 desktop-preview/build/
 .DS_Store
+*.idsig
+qa/__pycache__/
+__pycache__/

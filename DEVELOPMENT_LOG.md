@@ -116,3 +116,61 @@ ChessCraft enforces strict modular separation across seven subsystems:
   square (tested).
 - `minSdk 26`, portrait phone layout; tablets use the same layout scaled up.
 - No network code anywhere, by design.
+
+## 6. Postmortem — "App not installed" on Galaxy A55 5G (Android 15), 2026-12-09
+**Symptom.** The v1.0 APK (`releases/ChessCraft-v1.0-debug.apk` as committed at `b493a95`)
+would not install on a Samsung Galaxy A55 5G running Android 15. Android 15 repeatedly
+showed "App not installed". This was the *first* release; signature-vs-previous-install and
+version-downgrade causes were deprioritized (no prior install existed; `com.chesscraft.app`
+matched no known conflicting package).
+
+**What was ruled out (with evidence).**
+- Signature validity: `apksigner verify --print-certs` passes — Signer #1 certificate
+  DN `CN=Android Debug, O=Android, C=US` (standard debug key), SHA-256 digest
+  `483f475dbcbac2caf73cfe0bf639a73cbceb16c4f39245babc048daec3c0fbf1`. Verification
+  proves the signature is *internally* valid — it says nothing about PackageManager
+  install-time acceptance, and was never sufficient evidence.
+- Package metadata: `aapt2 dump badging` reports package `com.chesscraft.app`,
+  versionCode 1 / versionName 1.0, minSdk 26 / targetSdk 34, launcher
+  `com.chesscraft.app.MainActivity`, **zero permissions**, portrait, compileSdk 34.
+- dex validity: `classes.dex` magic `dex\n038\0`, d8 output for min-api 26.
+- Manifest/asset integrity, absence of duplicate entries, CRCs: all clean.
+
+**Root cause (proven, not guessed).** The original offline pipeline re-packed the merged
+archive with a generic zip tool after `aapt2 link` and `d8`. That step **re-compressed
+`resources.arsc`** (it must be stored *uncompressed*) and **destroyed the 4-byte
+alignment of every STORED entry**. Concretely, on the shipped APK:
+- `resources.arsc`: stored DEFLATED at data offset 1065451 (mod 4 = 3). Android 11+ (API 30+)
+  PackageManager strictly requires `resources.arsc` to be uncompressed and 4-byte aligned;
+  when it is not, the install is rejected with "App not installed".
+- ~30 additional STORED entries (the uncompressed PNG/WAV assets) had data offsets not
+  divisible by 4.
+- This is why `apksigner verify` passed while the device refused to install: signing happens
+  over the bytes as packed, so a structurally invalid-for-installation archive can be a
+  perfectly validly-signed archive.
+
+**Fix.** The pipeline was corrected rather than the symptom worked around:
+- New `qa/pack_apk.py` replaces the generic re-zip. It merges the `aapt2` base APK with the
+  d8 `classes.dex` **preserving aapt2's base layout**, keeps `resources.arsc` STORED and
+  4-byte aligned (offset 9836 on the shipped build), and aligns every STORED entry to 4
+  bytes (4096 for `.so`) using padded `0xD935` extra fields.
+- New `qa/verify_apk.py` is a strict structural verifier run on **both** the unsigned and
+  the signed APK at the end of `tools/build_apk.sh`: CRC-32 of every entry, `resources.arsc`
+  stored + 4-aligned, STORED-entry alignment, manifest/dex presence and magic, duplicates,
+  encryption and streaming descriptors. Exit 1 fails the build.
+- `tools/run_tests.sh` no longer hard-codes the cache toolchain path (falls back to
+  `/tmp/toolchain`); new `tools/setup_toolchain.sh` reproduces the whole offline toolchain
+  (npm `minapk` / `aaptjs3` / `kotlin-compiler`, pip `jdk4py==21.0.13.1` +
+  `androguard==4.1.4`).
+- No package rename, no feature removal, no minSdk change, no credential fabrication.
+
+**Result.** Rebuilt `releases/ChessCraft-v1.0-debug.apk`:
+1,887,860 bytes, SHA-256 `b760bc20225fc755b0e2ea5d5b52f63b9d18523af626e7adfa0558672db65e80`,
+v2+v3 signing only, 95 entries, `qa/verify_apk.py` OK, `aapt2 dump badging` consistent.
+**On-device installation on the Galaxy A55 has NOT yet been performed** — no adb/emulator
+exists in the build sandbox, so static verification is the limit of what could be proven
+here. The first in-device install attempt remains with the user; if "App not installed"
+persists, the next datum is the device PackageManager error (`adb install -r` output).
+
+**Verification after the fix.** Full JVM suite re-run and green (821 passed / 0 failed);
+asset cross-reference re-run and green (106 references, 79 atlas regions, 32 audio files).

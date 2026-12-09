@@ -9,16 +9,20 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-TOOLCHAIN=/home/user/.cache/android-toolchain/node_modules
-MINAPK="$TOOLCHAIN/@drxiaozhi/minapk/tools"
+# Toolchain location: $CHESSCRAFT_TOOLCHAIN, else the conventional cache path,
+# else /tmp/toolchain (where tools/setup_toolchain.sh installs it by default).
+TOOLCHAIN="${CHESSCRAFT_TOOLCHAIN:-$HOME/.cache/android-toolchain/node_modules}"
+if [[ ! -x "$TOOLCHAIN/kotlin-compiler/bin/kotlinc-jvm" && -d /tmp/toolchain/node_modules ]]; then
+  TOOLCHAIN=/tmp/toolchain/node_modules
+fi
 KOTLINC="$TOOLCHAIN/kotlin-compiler/bin/kotlinc-jvm"
 STDLIB="$TOOLCHAIN/kotlin-compiler/lib/kotlin-stdlib.jar"
-export JAVA_HOME=/usr/local/lib/python3.11/dist-packages/jdk4py/java-runtime
+export JAVA_HOME="${CHESSCRAFT_JAVA_HOME:-/usr/local/lib/python3.11/dist-packages/jdk4py/java-runtime}"
 JAVA="$JAVA_HOME/bin/java"
 
 if [[ ! -x "$KOTLINC" ]]; then
   echo "kotlin-compiler not found at $KOTLINC" >&2
-  echo "Bootstrap with: npm install --prefix /home/user/.cache/android-toolchain kotlin-compiler@1.9.25 @drxiaozhi/minapk@0.5.1" >&2
+  echo "Bootstrap with: bash tools/setup_toolchain.sh" >&2
   exit 1
 fi
 

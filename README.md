@@ -94,15 +94,27 @@ Minecraft audio of any kind is bundled.**
 ### Release APK (this repository)
 
 `releases/ChessCraft-v1.0-debug.apk` — signed with the Android *debug* key (v2 + v3
-schemes), built with the repository's offline pipeline:
+schemes, certificate CN=Android Debug), built with the repository's offline pipeline:
 
 ```bash
 bash tools/build_apk.sh
 ```
 
 The script runs `aapt2` (resources) → `kotlinc-jvm 1.9.25` (Kotlin) → `d8` (dex) →
-`apksigner` (verify). It is self-contained and network-free. `tools/run_tests.sh`
-executes the full JVM unit-test suite against the core engine.
+`qa/pack_apk.py` (alignment-aware packaging — `resources.arsc` is stored uncompressed at a
+4-byte-aligned offset, and every STORED entry is 4-byte aligned, as required by Android
+11+) → `qa/verify_apk.py` (strict structural verification, must exit 0) → `apksigner`
+(v2+v3 signing; v1/v3.1/v4 disabled) → `qa/verify_apk.py` again on the signed APK. It is
+self-contained and network-free. `tools/run_tests.sh` executes the full JVM unit-test
+suite against the core engine.
+
+**Why the packaging step exists.** The first build re-zipped the merged archive with a
+generic zip tool, which silently re-compressed `resources.arsc` and destroyed the 4-byte
+alignment of every stored entry. Android 11+ (API 30+) *requires* `resources.arsc` to be
+stored uncompressed and aligned; when it isn't, the PackageManager rejects the install
+with "App not installed" even though `apksigner verify` passes. v1.0's shipped APK had
+this defect. The pipeline now guarantees the property structurally and asserts it on every
+build — see `DEVELOPMENT_LOG.md` for the full postmortem.
 
 ### Gradle (any machine with the Android SDK)
 
@@ -154,6 +166,13 @@ are ours.
 - The release APK uses the standard Android **debug** key signature (v2+v3). A production
   Play Store release would be signed with a private upload key — we never invent signing
   credentials, so none is bundled here.
+- The corrected v1.0 APK has been verified structurally (format, alignment, CRCs,
+  manifest, signature schemes) with `qa/verify_apk.py` and `aapt2`/`androguard`, but has
+  **not yet been installed on a physical device** from this environment (no adb/emulator
+  is available). On-device installation on the report's Galaxy A55 5G (Android 15) is the
+  final acceptance step. If "App not installed" persists after this build, the next
+  diagnostic is the device's own package-manager error (`adb install` output or the
+  device's install logs), not the signature.
 - `minSdk 26` (Android 8.0+). No tablet-specific layouts yet; portrait phone layout
   scales cleanly.
 - No online multiplayer (by design — the game is 100% offline).
