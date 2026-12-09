@@ -8,5 +8,6 @@ fun main() {
     ResignationTest.run()
     SoakTest.run()
     PawnCaptureTest.run()
+    PipelineStressTest.run()
     System.exit(Test.summary())
 }

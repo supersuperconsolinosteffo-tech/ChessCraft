@@ -95,6 +95,16 @@ class GameController(
         selectedMoves = emptyList()
         lastMoveFrom = -1
         lastMoveTo = -1
+        // Discard any animation/promotion/selection state carried over from a previous match:
+        // a restart or a fresh game must never inherit a live timeline from an old board.
+        activeTimeline = null
+        hiddenSquares = emptySet()
+        queuedPromotion = null
+        awaitingPromotion = false
+        pendingPromotionMove = null
+        lastInfo = null
+        botThinking = false
+        screen.hidePromotion()
         animating = false
         gameOver = game.isGameOver()
         timeSeconds = 0f
@@ -116,6 +126,10 @@ class GameController(
     }
 
     fun detach() {
+        // Invalidate pending bot results targeted at this controller before tearing down;
+        // otherwise a search that completes after the user leaves can still mutate the
+        // (possibly detached) screen and write a stale autosave.
+        generation++
         attached = false
         Choreographer.getInstance().removeFrameCallback(frameCallback)
         executor.shutdown()
@@ -148,6 +162,38 @@ class GameController(
     }
 
     private fun frame(frameTimeNanos: Long) {
+        // The frame callback must never throw — an exception here kills the process from the
+        // Choreographer path. On failure the timeline is dropped (the chess state is already
+        // committed) and the full trace is persisted for analysis; rendering keeps going.
+        try {
+            frameBody(frameTimeNanos)
+        } catch (t: Throwable) {
+            CrashReporter.recordRecovered(app, "frame", t)
+            val committedInfo = lastInfo
+            activeTimeline = null
+            hiddenSquares = emptySet()
+            queuedPromotion = null
+            animating = false
+            if (committedInfo != null) {
+                // Move was committed but its animation never completed: finish the sequence
+                // (refresh HUD, check/checkmate feedback, game-over detection, bot scheduling).
+                try {
+                    finishMoveSequence()
+                } catch (t2: Throwable) {
+                    CrashReporter.recordRecovered(app, "frame-finish", t2)
+                }
+            } else {
+                try {
+                    publishScene()
+                } catch (t2: Throwable) {
+                    CrashReporter.recordRecovered(app, "frame-recovery", t2)
+                }
+            }
+        }
+        if (attached) Choreographer.getInstance().postFrameCallback(frameCallback)
+    }
+
+    private fun frameBody(frameTimeNanos: Long) {
         val dt = if (lastFrameNanos == 0L) 1f / 60f else {
             ((frameTimeNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
         }
@@ -166,8 +212,6 @@ class GameController(
         shake.enabled = settings.screenShakeEnabled()
         shake.update(dt)
         publishScene()
-
-        if (attached) Choreographer.getInstance().postFrameCallback(frameCallback)
     }
 
     // ------------------------------------------------------------- input
@@ -260,7 +304,23 @@ class GameController(
         lastMoveTo = info.move.to.index
         saveGame()
 
-        val timeline = MoveAnimator.build(info)
+        val timeline = try {
+            MoveAnimator.build(info)
+        } catch (t: Throwable) {
+            // Move is already committed; the animation is presentation. Never die here —
+            // record the trace and continue with the move visible (state-driven rendering).
+            CrashReporter.recordRecovered(app, "commitMove-build", t)
+            activeTimeline = null
+            hiddenSquares = emptySet()
+            queuedPromotion = null
+            animating = false
+            try {
+                finishMoveSequence()
+            } catch (t2: Throwable) {
+                CrashReporter.recordRecovered(app, "commitMove-finish", t2)
+            }
+            return
+        }
         hiddenSquares = MoveAnimator.hiddenStateSquares(info)
         queuedPromotion = if (info.promotion != null) info else null
 
@@ -349,12 +409,26 @@ class GameController(
         val difficultySnapshot = difficulty
         val gen = ++generation
         executor.execute {
-            val chosen = ai.chooseMove(snapshot, difficultySnapshot)
+            val outcome = runCatching { ai.chooseMove(snapshot, difficultySnapshot) }
             activity.runOnUiThread {
                 if (gen != generation) return@runOnUiThread
                 botThinking = false
                 if (gameOver) return@runOnUiThread
-                if (chosen != null) commitMove(chosen) else onGameOver()
+                outcome.fold(
+                    onSuccess = { chosen -> if (chosen != null) commitMove(chosen) else onGameOver() },
+                    onFailure = { t ->
+                        // The search blew up off-thread. Persist the full trace, keep the match
+                        // alive with a deterministic legal fallback, and surface it on next launch.
+                        CrashReporter.recordRecovered(app, "bot-search", t)
+                        val fallback = try {
+                            com.chesscraft.core.chess.MoveGenerator.legalMoves(snapshot).firstOrNull()
+                        } catch (t2: Throwable) {
+                            CrashReporter.recordRecovered(app, "bot-search-fallback", t2)
+                            null
+                        }
+                        if (fallback != null) commitMove(fallback) else onGameOver()
+                    },
+                )
             }
         }
     }

@@ -3,6 +3,8 @@ package com.chesscraft.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
@@ -37,6 +39,7 @@ class MainActivity : Activity() {
         saveManager = SaveManager(this)
         container = FrameLayout(this).apply { setBackgroundColor(0xFF0D140D.toInt()) }
         setContentView(container)
+        maybeShowCrashReport()
         if (savedInstanceState != null) {
             // State is persisted through the autosave; relaunch the match if one was in progress.
             val saved = saveManager.load()
@@ -46,6 +49,28 @@ class MainActivity : Activity() {
             }
         }
         showMenu()
+    }
+
+    // -------------------------------------------------------------- diagnostics
+
+    /** If a fatal or recovered crash was recorded in a previous session, show it and offer to clear it. */
+    private fun maybeShowCrashReport() {
+        val report = CrashReporter.readLastCrash(this) ?: return
+        val excerpt = if (report.length > 2600) report.take(2600) + "\n\n… (truncated; full report in chesscraft_crash.log)" else report
+        val recovered = report.contains("RECOVERED")
+        AlertDialog.Builder(this)
+            .setTitle(if (recovered) "ChessCraft recovered from a problem" else "ChessCraft stopped unexpectedly")
+            .setMessage(excerpt)
+            .setPositiveButton("COPY REPORT") { _, _ ->
+                try {
+                    val clip = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                    clip.setPrimaryClip(ClipData.newPlainText("chesscraft-crash", report))
+                } catch (_: Exception) { /* clipboard unavailable */ }
+                CrashReporter.clear(this)
+            }
+            .setNegativeButton("CLEAR") { _, _ -> CrashReporter.clear(this) }
+            .setCancelable(false)
+            .show()
     }
 
     // -------------------------------------------------------------- helpers

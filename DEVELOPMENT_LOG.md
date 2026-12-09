@@ -240,3 +240,80 @@ previous build without uninstall/data loss), `qa/verify_apk.py` OK on unsigned a
 **On-device re-verification not yet performed** — no adb/emulator in this environment;
 the first pawn-capture attempt on the Galaxy A55 is the acceptance test. If the crash
 persists, the next datum is the device's stack trace (`adb logcat`).
+
+## 8. Cross-piece stability audit (bishop/queen/knight captures & movement) — 2026-12-09
+**Symptom report.** After the pawn-capture fix shipped untested, the user reported on the
+Galaxy A55 5G (Android 15): bishop captures crash; queen movement crashes intermittently
+even without capturing; knight captures crash intermittently. Treated as a probable shared
+gameplay-execution-infrastructure defect (intermittent, cross-piece, capture-heavy), not as
+three independent piece bugs.
+
+**Investigation (static + automated, no device available in the sandbox).**
+- Full audit of the shared execution pipeline every piece uses: `GameController` (input →
+  validation → commit → animation), `BoardGLSurfaceView`/`ChessRenderer`/`SpriteBatch`/
+  `Atlas` (GL draw), `AnimationTimeline`/`AnimationTimeline.update`, `ParticleSystem`,
+  `MoveAnimator` (all eight builders), bot search thread, save/restore, audio, lifecycle.
+- Sprite-name sweep across the whole codebase vs the shipped atlas: every sprite literal
+  and every sprite produced by simulation exists; the earlier 6 flagged names were
+  confirmed non-sprite sound/settings keys (false positives). The pawn-fix class of defect
+  (missing atlas region → GL-thread IAE) is fully exhausted.
+- Static review confirmed these lifecycle/threading defects (each could produce stray
+  crashes or corrupted matches, none required the attacker×victim combination):
+  1. `restartMatch()` (and `start()`) never reset the active animation timeline, hidden
+     squares, queued/pending promotion, or bot state — a stale timeline could keep running
+     on the reset board, and a queued promotion could fire into the fresh match.
+  2. `detach()` (menu teardown) did not invalidate pending bot results — a search that
+     completed after the user left could still commit a move on the detached screen and
+     rewrite the autosave. `detach()` now bumps the generation counter.
+  3. The per-frame pipeline (`Choreographer` callback), `MoveAnimator.build()` and the
+     bot search/fallback ran with no last-resort recovery — any exception there killed the
+     process with no diagnostic trace (indistinguishable from the reported intermittent
+     crashes, and thread-dependent: the bot runs off the UI thread).
+- `MoveAnimator` itself contains no crash class for any of the reported combinations: all
+  sprite names resolve, tweens require positive durations and targets exist, and the
+  event/particle/timeline machinery is exception-free for legal positions (now proven by
+  the stress suite).
+
+**Fixes shipped (smallest robust changes; no animation removed, nothing hidden).**
+- `GameController.start()`: resets active timeline, hidden squares, queued/pending
+  promotion, awaiting-promotion flag, last-move info and bot state; hides the promotion UI.
+  Restarting or resuming a match can no longer inherit animation state.
+- `GameController.detach()`: bumps the generation counter so in-flight bot results are
+  discarded.
+- `GameController.frame()`: the frame callback can no longer kill the process; on failure
+  the timeline is dropped, the trace is persisted via `CrashReporter.recordRecovered`, and
+  rendering continues. The chess state is always committed before animations run, so the
+  game remains coherent.
+- `GameController.commitMove()`: animation-build failure is caught — the move stands, the
+  trace is persisted, the HUD refreshes, bot scheduling continues.
+- `GameController.scheduleBotMove()`: bot search runs under `runCatching`; on failure the
+  trace is persisted and a deterministic legal fallback move is played instead of killing
+  the process; if a fallback is impossible the match ends normally.
+- New `CrashReporter` (Application-level): any fatal exception on any thread is persisted
+  to `chesscraft_crash.log` together with all thread stacks **before** delegating to the
+  previous handler — the process still dies (nothing suppressed), but the full trace
+  survives. Non-fatal recovered failures are appended to the same log.
+- `MainActivity`: on next launch, if a trace exists it is shown in a dialog with
+  COPY REPORT / CLEAR, so the user can share it without adb.
+
+**Regression coverage added (`PipelineStressTest`, both colors, both modes' shared path).**
+- 100-scenario attacker×victim capture matrix (every attacker type PAWN..KING × every
+  victim type PAWN..QUEEN × White/Black), asserting legality, capture semantics, timeline
+  completion, event well-formedness and that **every sprite the animation emits exists in
+  the shipped atlas**.
+- 80 combat-biased random legal games (72% capture preference, castling preferred when
+  legal): every ply builds and completes its timeline; per-tick sprite sweep vs atlas;
+  skip-vs-full-playback bit equality sampled every few plies; save/restore FEN fidelity at
+  sampled plies and at game end. Castling, promotion, en passant exercised organically.
+- 20 positions × 3 bot difficulties hammering the exact off-thread search path (asserts a
+  legal move comes back); impact-burst particle-pool saturation test.
+- Total suite now **29,387 assertions, 0 failures** (includes all prior suites).
+
+**Honest status.** The reported on-device crashes remain **unproven by this sandbox** — no
+adb/emulator is available here. What changed: (i) every statically reachable crash vector
+is now either eliminated or survives-and-records; (ii) the exact animation paths the user
+hits (all pieces, both colors, every capture kind, consecutive moves, both modes) are
+exercised end-to-end in the regression suite with no failure; (iii) the next occurrence on
+the Galaxy A55 will be captured in full by `CrashReporter` and shown in-app on next launch —
+a "COPY REPORT" tap is all the user needs to share it. Physical-device acceptance of the
+bishop/queen/knight reports is still owed and is listed under limitations.

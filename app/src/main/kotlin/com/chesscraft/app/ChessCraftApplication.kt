@@ -22,6 +22,8 @@ class ChessCraftApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // First thing: make fatal crashes inspectable (trace persisted + visible on next launch).
+        CrashReporter.install(this)
         settings = SettingsManager(this)
         audioManager = AudioManager(this, settings)
         // Audio loading is asynchronous in SoundPool; kick it off early so the menu is instant.

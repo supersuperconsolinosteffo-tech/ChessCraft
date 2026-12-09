@@ -128,7 +128,7 @@ Standard Gradle configuration is included (`settings.gradle.kts`, `app/build.gra
 bash tools/run_tests.sh
 ```
 
-**1,534 assertions pass across rules, AI, animation, mode, soak, persistence and pawn-capture regression tests**, including:
+**29,387 assertions pass across rules, AI, animation, mode, soak, persistence, pawn-capture and cross-piece pipeline stress regression tests**, including:
 
 - en passant discovered-check FEN positions, pinned pieces, castling rights in every corner,
 - AI legality at every difficulty, mate-in-one solving as White and as Black,
@@ -137,7 +137,12 @@ bash tools/run_tests.sh
   particle pool bounds, shake decay,
 - 36 pseudo-random full games: every move's animation builds and terminates, and saving +
   restoring the UCI move list reproduces the exact FEN (also exercises castling, promotions
-  and en passant organically).
+  and en passant organically),
+- a 100-scenario attacker×victim capture matrix for every piece kind in both colors, and
+  80 combat-biased random legal games run through the full animation pipeline with a
+  per-tick atlas sprite sweep and save/restore fidelity checks,
+- a `CrashReporter` captures any fatal exception (any thread) into a persistent in-app
+  diagnostic log with thread stacks, shown on next launch — nothing is suppressed.
 
 ## Project layout
 
