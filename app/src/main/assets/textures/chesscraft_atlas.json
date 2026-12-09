@@ -1,0 +1,480 @@
+{
+  "atlasHeight": 512,
+  "atlasWidth": 1024,
+  "regions": {
+    "banner_defeat": {
+      "h": 56,
+      "w": 192,
+      "x": 390,
+      "y": 2
+    },
+    "banner_draw": {
+      "h": 56,
+      "w": 192,
+      "x": 584,
+      "y": 2
+    },
+    "banner_victory": {
+      "h": 56,
+      "w": 192,
+      "x": 778,
+      "y": 2
+    },
+    "bg_brick": {
+      "h": 32,
+      "w": 32,
+      "x": 972,
+      "y": 2
+    },
+    "bitmap_font": {
+      "h": 64,
+      "w": 128,
+      "x": 260,
+      "y": 2
+    },
+    "board_dark": {
+      "h": 32,
+      "w": 32,
+      "x": 2,
+      "y": 76
+    },
+    "board_frame": {
+      "h": 32,
+      "w": 32,
+      "x": 36,
+      "y": 76
+    },
+    "board_light": {
+      "h": 32,
+      "w": 32,
+      "x": 70,
+      "y": 76
+    },
+    "fx_impact_flash": {
+      "h": 32,
+      "w": 32,
+      "x": 104,
+      "y": 76
+    },
+    "fx_sword_slash_arc": {
+      "h": 32,
+      "w": 32,
+      "x": 138,
+      "y": 76
+    },
+    "hl_check": {
+      "h": 32,
+      "w": 32,
+      "x": 172,
+      "y": 76
+    },
+    "hl_last_move": {
+      "h": 32,
+      "w": 32,
+      "x": 206,
+      "y": 76
+    },
+    "hl_legal_capture": {
+      "h": 32,
+      "w": 32,
+      "x": 240,
+      "y": 76
+    },
+    "hl_legal_move": {
+      "h": 32,
+      "w": 32,
+      "x": 274,
+      "y": 76
+    },
+    "hl_selected": {
+      "h": 32,
+      "w": 32,
+      "x": 308,
+      "y": 76
+    },
+    "icon_bot": {
+      "h": 24,
+      "w": 24,
+      "x": 334,
+      "y": 144
+    },
+    "icon_friends": {
+      "h": 24,
+      "w": 24,
+      "x": 360,
+      "y": 144
+    },
+    "icon_settings": {
+      "h": 24,
+      "w": 24,
+      "x": 386,
+      "y": 144
+    },
+    "item_elytra_black": {
+      "h": 32,
+      "w": 32,
+      "x": 342,
+      "y": 76
+    },
+    "item_elytra_white": {
+      "h": 32,
+      "w": 32,
+      "x": 376,
+      "y": 76
+    },
+    "item_ender_pearl": {
+      "h": 32,
+      "w": 32,
+      "x": 410,
+      "y": 76
+    },
+    "item_firework_rocket": {
+      "h": 32,
+      "w": 32,
+      "x": 444,
+      "y": 76
+    },
+    "item_wind_charge": {
+      "h": 32,
+      "w": 32,
+      "x": 478,
+      "y": 76
+    },
+    "particle_pixel": {
+      "h": 16,
+      "w": 16,
+      "x": 412,
+      "y": 144
+    },
+    "particle_puff": {
+      "h": 16,
+      "w": 16,
+      "x": 430,
+      "y": 144
+    },
+    "particle_star": {
+      "h": 16,
+      "w": 16,
+      "x": 448,
+      "y": 144
+    },
+    "piece_black_bishop": {
+      "h": 32,
+      "w": 32,
+      "x": 512,
+      "y": 76
+    },
+    "piece_black_bishop_left": {
+      "h": 32,
+      "w": 32,
+      "x": 546,
+      "y": 76
+    },
+    "piece_black_bishop_right": {
+      "h": 32,
+      "w": 32,
+      "x": 580,
+      "y": 76
+    },
+    "piece_black_king": {
+      "h": 32,
+      "w": 32,
+      "x": 614,
+      "y": 76
+    },
+    "piece_black_king_left": {
+      "h": 32,
+      "w": 32,
+      "x": 648,
+      "y": 76
+    },
+    "piece_black_king_right": {
+      "h": 32,
+      "w": 32,
+      "x": 682,
+      "y": 76
+    },
+    "piece_black_knight": {
+      "h": 32,
+      "w": 32,
+      "x": 716,
+      "y": 76
+    },
+    "piece_black_knight_left": {
+      "h": 32,
+      "w": 32,
+      "x": 750,
+      "y": 76
+    },
+    "piece_black_knight_right": {
+      "h": 32,
+      "w": 32,
+      "x": 784,
+      "y": 76
+    },
+    "piece_black_pawn": {
+      "h": 32,
+      "w": 32,
+      "x": 818,
+      "y": 76
+    },
+    "piece_black_pawn_left": {
+      "h": 32,
+      "w": 32,
+      "x": 852,
+      "y": 76
+    },
+    "piece_black_pawn_right": {
+      "h": 32,
+      "w": 32,
+      "x": 886,
+      "y": 76
+    },
+    "piece_black_queen": {
+      "h": 32,
+      "w": 32,
+      "x": 920,
+      "y": 76
+    },
+    "piece_black_queen_left": {
+      "h": 32,
+      "w": 32,
+      "x": 954,
+      "y": 76
+    },
+    "piece_black_queen_right": {
+      "h": 32,
+      "w": 32,
+      "x": 988,
+      "y": 76
+    },
+    "piece_black_rook": {
+      "h": 32,
+      "w": 32,
+      "x": 2,
+      "y": 110
+    },
+    "piece_black_rook_left": {
+      "h": 32,
+      "w": 32,
+      "x": 36,
+      "y": 110
+    },
+    "piece_black_rook_right": {
+      "h": 32,
+      "w": 32,
+      "x": 70,
+      "y": 110
+    },
+    "piece_shadow": {
+      "h": 32,
+      "w": 32,
+      "x": 104,
+      "y": 110
+    },
+    "piece_shadow_left": {
+      "h": 32,
+      "w": 32,
+      "x": 138,
+      "y": 110
+    },
+    "piece_shadow_right": {
+      "h": 32,
+      "w": 32,
+      "x": 172,
+      "y": 110
+    },
+    "piece_white_bishop": {
+      "h": 32,
+      "w": 32,
+      "x": 206,
+      "y": 110
+    },
+    "piece_white_bishop_left": {
+      "h": 32,
+      "w": 32,
+      "x": 240,
+      "y": 110
+    },
+    "piece_white_bishop_right": {
+      "h": 32,
+      "w": 32,
+      "x": 274,
+      "y": 110
+    },
+    "piece_white_king": {
+      "h": 32,
+      "w": 32,
+      "x": 308,
+      "y": 110
+    },
+    "piece_white_king_left": {
+      "h": 32,
+      "w": 32,
+      "x": 342,
+      "y": 110
+    },
+    "piece_white_king_right": {
+      "h": 32,
+      "w": 32,
+      "x": 376,
+      "y": 110
+    },
+    "piece_white_knight": {
+      "h": 32,
+      "w": 32,
+      "x": 410,
+      "y": 110
+    },
+    "piece_white_knight_left": {
+      "h": 32,
+      "w": 32,
+      "x": 444,
+      "y": 110
+    },
+    "piece_white_knight_right": {
+      "h": 32,
+      "w": 32,
+      "x": 478,
+      "y": 110
+    },
+    "piece_white_pawn": {
+      "h": 32,
+      "w": 32,
+      "x": 512,
+      "y": 110
+    },
+    "piece_white_pawn_left": {
+      "h": 32,
+      "w": 32,
+      "x": 546,
+      "y": 110
+    },
+    "piece_white_pawn_right": {
+      "h": 32,
+      "w": 32,
+      "x": 580,
+      "y": 110
+    },
+    "piece_white_queen": {
+      "h": 32,
+      "w": 32,
+      "x": 614,
+      "y": 110
+    },
+    "piece_white_queen_left": {
+      "h": 32,
+      "w": 32,
+      "x": 648,
+      "y": 110
+    },
+    "piece_white_queen_right": {
+      "h": 32,
+      "w": 32,
+      "x": 682,
+      "y": 110
+    },
+    "piece_white_rook": {
+      "h": 32,
+      "w": 32,
+      "x": 716,
+      "y": 110
+    },
+    "piece_white_rook_left": {
+      "h": 32,
+      "w": 32,
+      "x": 750,
+      "y": 110
+    },
+    "piece_white_rook_right": {
+      "h": 32,
+      "w": 32,
+      "x": 784,
+      "y": 110
+    },
+    "projectile_arrow_black": {
+      "h": 32,
+      "w": 32,
+      "x": 818,
+      "y": 110
+    },
+    "projectile_arrow_white": {
+      "h": 32,
+      "w": 32,
+      "x": 852,
+      "y": 110
+    },
+    "ui_btn_crimson": {
+      "h": 24,
+      "w": 64,
+      "x": 70,
+      "y": 144
+    },
+    "ui_btn_emerald": {
+      "h": 24,
+      "w": 64,
+      "x": 136,
+      "y": 144
+    },
+    "ui_btn_gold": {
+      "h": 24,
+      "w": 64,
+      "x": 202,
+      "y": 144
+    },
+    "ui_btn_stone": {
+      "h": 24,
+      "w": 64,
+      "x": 268,
+      "y": 144
+    },
+    "ui_logo": {
+      "h": 72,
+      "w": 256,
+      "x": 2,
+      "y": 2
+    },
+    "weapon_bow_drawn": {
+      "h": 32,
+      "w": 32,
+      "x": 886,
+      "y": 110
+    },
+    "weapon_mace": {
+      "h": 32,
+      "w": 32,
+      "x": 920,
+      "y": 110
+    },
+    "weapon_netherite_spear": {
+      "h": 32,
+      "w": 32,
+      "x": 954,
+      "y": 110
+    },
+    "weapon_netherite_sword": {
+      "h": 32,
+      "w": 32,
+      "x": 988,
+      "y": 110
+    },
+    "weapon_punch_arm_black": {
+      "h": 32,
+      "w": 32,
+      "x": 2,
+      "y": 144
+    },
+    "weapon_punch_arm_white": {
+      "h": 32,
+      "w": 32,
+      "x": 36,
+      "y": 144
+    },
+    "white_pixel": {
+      "h": 8,
+      "w": 8,
+      "x": 466,
+      "y": 144
+    }
+  }
+}

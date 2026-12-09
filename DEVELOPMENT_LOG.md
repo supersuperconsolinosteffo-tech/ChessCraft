@@ -1,0 +1,118 @@
+# ChessCraft — Development Plan & Log
+
+## 1. Environment & Repository Assessment
+- **Repository:** `supersuperconsolinosteffo-tech/ChessCraft` (`/home/user/ChessCraft`)
+- **Branch:** `arena/35ba2147-chesscraft` (branched from `main` @ `23043fe`)
+- **Initial State:** Clean starter repository containing only `README.md`.
+- **Android Build Toolchain (verified, all offline):**
+  - `jdk4py` OpenJDK runtime (JRE only — no `javac`; Android Java compiled with `ecj 3.45.0`)
+  - Kotlin JVM compiler `1.9.25` (`kotlinc-jvm`)
+  - `aapt2 2.20` (resources), `d8` (dex, via `@drxiaozhi/minapk`)
+  - `android.jar` (compile classpath), `apksigner` (v2+v3), `zipalign` present but unused
+  - `androguard` for APK structural verification
+  - No Gradle wrapper distribution download possible — standard Gradle project files
+    (`settings.gradle.kts`, `app/build.gradle.kts`, `core/build.gradle.kts`, `gradle.properties`)
+    are provided for networked machines; the shipped APK was built by `tools/build_apk.sh`
+    (same pipeline stages) inside the sandbox.
+
+## 2. Architecture Overview
+ChessCraft enforces strict modular separation across seven subsystems:
+1. **Android Application & Menus (`app`)**: single-Activity host, portrait lock, immersive
+   fullscreen theme, Android lifecycle handling (music pauses/resumes), GL board in a
+   `GLSurfaceView`, Canvas-drawn HUD/menus sharing the sprite atlas pipeline.
+2. **Chess Rules Engine (`core/.../chess`)**: pure Kotlin, zero UI dependencies. FIDE rules:
+   movement, check, checkmate, stalemate, castling (king/queenside, both colors, full
+   rights/occupancy/attack validation), en passant incl. discovered checks, promotion
+   (Q/R/B/N), insufficient material, 50-move rule, threefold repetition (Zobrist), resignation,
+   restart, FEN import/export, SAN history, UCI move list for save/restore.
+3. **Local AI Engine (`core/.../ai`)**: negamax + alpha-beta + iterative deepening +
+   quiescence + Zobrist transposition table + MVV-LVA/killer/history ordering + PST +
+   mobility & king safety. Four levels: Novice / Casual / Advanced / Master. Runs on a
+   single-thread executor off the render thread; searches a `Position` copy.
+4. **Animation Timeline & Particle Engine (`core/.../anim`)**: deterministic delta-time
+   timeline — tweens with easings, instant snap steps (ordered with tweens), events,
+   `update(dt)`, `skip()` bit-identical to full playback, `structuralSignature()` for
+   White/Black parity tests. Fixed-capacity particle pool with quality scaling; decaying
+   layered-sine screen shake with settings kill-switch.
+5. **Rendering & Sprite Atlas (`app/.../render`, `app/.../ui`)**: pure 2D strict top-down
+   orthographic camera; one GL ES 2.0 textured-quad batch (`SpriteBatch`) over a 1024x512
+   nearest-filtered atlas; all UI (menu, settings, bot setup, HUD, promotion, results)
+   drawn with Canvas + the same atlas; captured-piece trays, move-history marquee,
+   turn chip, check flash banner, coordinate overlay.
+6. **Centralized Audio Manager (`app/.../audio`)**: `SoundPool` (12 streams) + looping
+   `MediaPlayer` for the ambient track; per-sound cooldowns; independent Master/Music/SFX
+   volume + mutes; 32 original synthesized 16-bit PCM WAV files.
+7. **Persistence & Settings (`app/...`)**: `SharedPreferences` settings store (all values
+   clamped) + autosave of the move list (UCI) with crash-safe rename-into-place; resume
+   replays against the authoritative rules engine.
+
+## 3. Milestones
+- [x] **Milestone 0:** Workspace inspection, toolchain verification, architecture & plan setup.
+- [x] **Milestone 1:** Original pixel-art asset generators (sprites/atlas/UI) & synthesized WAV audio generator (`tools/`).
+- [x] **Milestone 2:** Complete chess rules engine (`core/chess`) + rules/SAN/FEN/castling/en-passant/pins/draw-rules test suites.
+- [x] **Milestone 3:** Local AI engine (`core/ai`) + legality/tactics/mate-in-one/difficulty tests.
+- [x] **Milestone 4:** Deterministic delta-time animation engine: timeline, particles, screen shake, all 12 piece combat animations incl. both castles, promotion transformation, White/Black parity tests.
+- [x] **Milestone 5:** Game controller & mode state machine: BOT (White/Black + 4 difficulties) / Friend (auto turn switch, zero handoff screens), promotion flow, skip/speed handling, autosave/resume, resignation, settings.
+- [x] **Milestone 6:** Android GL ES 2.0 top-down renderer, menu/HUD/promotion/result/settings screens, audio manager, lifecycle & persistence (`app/`).
+- [x] **Milestone 7:** QA renderings, full test suite, offline APK build + signature verification + asset cross-reference, documentation (this file, README).
+
+---
+
+## 4. Progress Log
+- **2026-12-09 (Init):** Repository inspected; toolchain verified end-to-end (APK pipeline
+  prototype built, signed, `androguard`-verified). Plan written.
+- **2026-12-09 (M1):** `tools/generate_assets.py` produces all pixel art deterministically:
+  12 piece sprites (White & Black individually crafted), split-halves pieces for slash
+  deaths, weapon sheet (Netherite spear/sword, bow, mace, punching arm x2), projectile
+  arrows x2, Elytra x2, Ender Pearl, Wind Charge, Firework Rocket, FX (slash arc, impact
+  flash), particles (pixel/star/puff), board squares/frame/brick, highlights (selected,
+  last-move, legal move, legal capture, check), UI buttons x4, logo, banners, launcher
+  icons (7 densities), bitmap glyphs. 79 atlas regions (1024x512). `tools/generate_audio.py`
+  synthesizes 32 original WAVs incl. a seamless ambient loop.
+- **2026-12-09 (M2):** Rules engine delivered & hardened: castling with full validation,
+  en passant incl. discovered-check FEN positions, SAN disambiguation, repetition via
+  Zobrist, 50-move, insufficient material, resignation (`resign`/`resignedSide`,
+  `GameStatus.RESIGNED`). **137 rules tests green.**
+- **2026-12-09 (M3):** AI delivered: negamax, alpha-beta, iterative deepening with
+  time/depth limits, quiescence, TT, move ordering, PSTs, mobility, king safety.
+  `AiPlayer.chooseMove(Position, difficulty)` searches a copy (thread-safe for UI offload).
+  **165 tests green** (incl. mate-in-one both colors).
+- **2026-12-09 (M4):** Animation engine delivered. `MoveAnimator` builds per-piece
+  timelines (pawn hop/spear lunge/sword-slash split death, knight L-jump mace squash,
+  bishop bow-to-arrow transform flight, rook hop / spear lunge / Ender Pearl teleport /
+  Pearl-Catch-Mace dive, queen Elytra+Firework flight & mace dive, king run/punch,
+  castling Wind Charge + rook-underneath, promotion golden transformation). Mover is
+  committed to state **before** animating; `hiddenStateSquares()` hides the post-move
+  squares from the board so visuals and state never double-draw. **Skip equals playback
+  bit-for-bit** (tested from t=0 and mid-animation). White/Black structural parity asserted
+  for all move families. **746 tests green.**
+- **2026-12-09 (M5/M6):** App layer delivered. `GameController` (Choreographer frame loop,
+  off-thread bot searches with generation guard, event-to-audio/haptics/particles/shake
+  routing), strict top-down fixed White-bottom orientation, tap input with legal targets
+  + capture brackets, skip-on-tap during animations, HUD (captured trays, move history,
+  turn chip, check flash), promotion modal with transformation animation, result overlay
+  with victory/defeat/draw artwork, autosave/resume, full settings page, bot setup
+  (side + difficulty), menu with animated ember backdrop. **821 tests green** including
+  a 36-game pseudo-random soak validating every animation build + FEN-exact save/restore.
+  Asset cross-check (`qa/check_assets.py`) green (105 references).
+- **2026-12-09 (M7):** APK built offline via `tools/build_apk.sh`:
+  - `aapt2 compile`/`link` (AndroidManifest with `package="com.chesscraft.app"`,
+    `-0 png -0 wav` to keep pixel art uncompressed), Kotlin 1.9.25 jvm-target 11,
+    d8 min-api 26, re-zip with manifest at root, apksigner **v2+v3** (standard Android
+    *debug* key — no invented credentials), `apksigner verify` OK.
+  - **`releases/ChessCraft-v1.0-debug.apk` — 1,801,844 bytes,**
+    **SHA-256 `7e5469146ceff17858108d91fe295dc02590eff4d34ca0c41c7d22e75ab96986`.**
+  - `androguard` validates: package `com.chesscraft.app`, `minSdk 26` / `targetSdk 34`,
+    launcher `MainActivity`, **zero permissions**, 87 assets
+    (53 sprites + 32 WAV + atlas + JSON + fonts... see APK listing for exact contents).
+
+## 5. Known Limitations & Notes
+- Debug-key signature only; no release keystore is fabricated (by policy).
+- No emulator/adb in the build sandbox: runtime correctness is backed by 821 JVM tests,
+  static GL/Android review, APK structural verification, and software QA renderings of the
+  exact draw calls (see `docs/qa/`). The first on-device run may surface purely cosmetic
+  issues.
+- Board orientation fixed White-bottom; en-passant death renders at the captured pawn's
+  square (tested).
+- `minSdk 26`, portrait phone layout; tablets use the same layout scaled up.
+- No network code anywhere, by design.
